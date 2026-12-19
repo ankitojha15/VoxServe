@@ -10,7 +10,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi import UploadFile, File
 try:
     from langfuse import get_client  # noqa: F401 (v4 entrypoint lives in observe.py)
 except Exception:
@@ -171,26 +170,6 @@ def voice_token(body: TokenIn):
     from backend.voice_live import make_token
     return {"token": make_token(body.room, body.name), "url": os.getenv("LIVEKIT_URL")}
 
-
-@app.post("/ingest/pdf")
-def ingest_pdf(file: UploadFile = File(...)):
-    try:
-        path = f"data/raw/{file.filename}"
-        with open(path, "wb") as f:
-            f.write(file.file.read())
-        from backend.ingest import load_pdf_with_pages, DB_URL
-        from backend.embeddings import get_embeddings
-        from langchain_postgres import PGVector
-        docs = load_pdf_with_pages(path)
-        emb = get_embeddings()
-        store = PGVector(embeddings=emb, collection_name="vox_policy", connection=DB_URL, use_jsonb=True)
-        if docs:
-            store.add_documents(docs)
-        from backend.retriever import clear_cache
-        clear_cache()
-        return {"file": file.filename, "chunks": len(docs)}
-    except Exception as e:
-        return {"error": str(e)[:200]}
 
 @app.get("/sources")
 def sources():

@@ -304,26 +304,6 @@ async function delFile(name) {
   await fetch("/ingest/file?name=" + encodeURIComponent(name), {method: "DELETE"});
   loadSources();
 }
-async function uploadPdf() {
-  const f = $("pdf").files[0];
-  if (!f) return;
-  const msg = $("upmsg");
-  msg.textContent = "Uploading…";
-  try {
-    const fd = new FormData();
-    fd.append("file", f);
-    const r = await fetch("/ingest/pdf", {method: "POST", body: fd, signal: AbortSignal.timeout(120000)});
-    const d = await r.json();
-    if (!r.ok || d.error) throw new Error(d.error || "server " + r.status);
-    msg.textContent = "Uploaded " + d.chunks + " chunks from " + d.file;
-    $("pdf").value = "";
-    $("upbtn").disabled = true;
-    loadSources();
-  } catch (e) {
-    msg.textContent = "Failed: " + e.message;
-  }
-}
-
 /* ---------- livekit (advanced) ---------- */
 async function joinRoom() {
   const vout = $("vout");
@@ -428,8 +408,6 @@ $("q").addEventListener("input", () => {
 });
 for (const b of document.querySelectorAll(".nav-btn")) b.onclick = () => tab(b.dataset.tab);
 for (const b of document.querySelectorAll("[data-q]")) b.onclick = () => { $("q").value = b.dataset.q; send(); };
-$("pdf").onchange = () => { $("upbtn").disabled = !$("pdf").files.length; };
-$("upbtn").onclick = uploadPdf;
 $("srcbtn").onclick = loadSources;
 $("joinbtn").onclick = joinRoom;
 document.addEventListener("keydown", e => {
