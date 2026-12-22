@@ -301,7 +301,32 @@ async function loadSources() {
   }
 }
 async function delFile(name) {
-  await fetch("/ingest/file?name=" + encodeURIComponent(name), {method: "DELETE"});
+  // Deleting a policy file is an admin-only operation: the server requires
+  // the X-API-Key header. Never hardcode the key in frontend code (it is
+  // publicly visible); ask the admin once and keep it for this tab session only.
+  let key = sessionStorage.getItem("vox_admin_key");
+  if (!key) {
+    key = prompt("Enter admin password:");
+    if (!key) return;
+    sessionStorage.setItem("vox_admin_key", key);
+  }
+  if (!confirm("Delete " + name + "? This cannot be undone.")) return;
+
+  const r = await fetch("/ingest/file?name=" + encodeURIComponent(name), {
+    method: "DELETE",
+    headers: {"X-API-Key": key},
+  });
+
+  if (r.status === 401) {
+    sessionStorage.removeItem("vox_admin_key");
+    alert("Wrong admin password. Please try again.");
+    delFile(name);
+    return;
+  }
+  if (!r.ok) {
+    alert("Delete failed (status " + r.status + ").");
+    return;
+  }
   loadSources();
 }
 /* ---------- livekit (advanced) ---------- */
