@@ -1,10 +1,11 @@
 import os
 import json
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from dotenv import load_dotenv
 from pydantic import BaseModel
 import redis
 from backend.agent import app as agent_app
+from backend.security import require_admin_key
 from backend.observe import get_trace_client, trace_chat
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -211,13 +212,15 @@ def admin_ingest(key: str = ""):
     clear_cache()
     return {"policy_chunks": len(docs)}
 
-@app.delete("/ingest/file")
+@app.delete("/ingest/file", dependencies=[Depends(require_admin_key)])
 def delete_file(name: str):
     import glob
     base = os.path.basename(name)
+    if not base.lower().endswith((".md", ".pdf")):
+        raise HTTPException(status_code=400, detail="Only .md and .pdf files can be deleted")
     path = os.path.join("data", "raw", base)
     if not os.path.isfile(path):
-        return {"deleted": False}
+        raise HTTPException(status_code=404, detail="File not found")
     os.remove(path)
     from backend.ingest import load_md_with_pages, load_pdf_with_pages, DB_URL
     import glob as _glob
